@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>বন্ধুদের আড্ডা</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme:light;
+    --bg:#eef5f1; --card:#ffffff; --ink:#17302a; --muted:#6b8179;
+    --brand:#1f7a5c; --brand-ink:#ffffff; --mine:#d4efe2; --mine-line:#bfe3d1; --line:#d8e5de;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      color-scheme:dark;
+      --bg:#0f1a16; --card:#16241f; --ink:#e4f0ea; --muted:#8fa89e;
+      --brand:#3fb88c; --brand-ink:#08150f; --mine:#1d4a3a; --mine-line:#2d6a54; --line:#264036;
+    }
+  }
+  :root[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#0f1a16; --card:#16241f; --ink:#e4f0ea; --muted:#8fa89e;
+    --brand:#3fb88c; --brand-ink:#08150f; --mine:#1d4a3a; --mine-line:#2d6a54; --line:#264036;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:'Hind Siliguri',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+  .hidden{display:none!important}
+
+  /* Join screen */
+  #join{min-height:100%;display:flex;align-items:center;justify-content:center;padding:20px}
+  .box{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;width:100%;max-width:380px}
+  .box h1{margin:0 0 4px;font-size:26px}
+  .box p{margin:0 0 18px;color:var(--muted)}
+  input{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:var(--card);color:var(--ink)}
+  input:focus{outline:2px solid var(--brand);border-color:transparent}
+  button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 16px;background:var(--brand);color:var(--brand-ink);cursor:pointer}
+  button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  #joinBtn{width:100%}
+  .theme{background:transparent;color:var(--ink);border:1px solid var(--line);padding:6px 10px;border-radius:10px;font-size:14px;font-weight:500}
+  .box .theme{position:absolute;top:14px;right:14px}
+  .hr{display:flex;align-items:center;gap:10px}
+  #err{color:#b3261e;min-height:20px;margin:6px 0 0;font-size:14px}
+
+  /* Chat screen */
+  #chat{height:100%;display:flex;flex-direction:column;max-width:720px;margin:0 auto;background:var(--card);
+    padding-top:env(safe-area-inset-top,0px)}
+  header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+  header b{font-size:18px}
+  header span{color:var(--muted);font-size:14px}
+  #msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+  .m{max-width:80%;padding:8px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);align-self:flex-start;word-wrap:break-word;overflow-wrap:anywhere}
+  .m.me{align-self:flex-end;background:var(--mine);border-color:var(--mine-line)}
+  .m .n{display:block;font-size:12px;font-weight:600;color:var(--brand);margin-bottom:2px}
+  .m .t{white-space:pre-wrap}
+  .m .time{display:block;font-size:11px;color:var(--muted);margin-top:3px;text-align:right}
+  .sys{align-self:center;font-size:13px;color:var(--muted)}
+  #typing{height:22px;padding:0 16px;font-size:13px;color:var(--muted);background:var(--bg)}
+  form{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--card)}
+  form input{margin:0;flex:1}
+</style>
+</head>
+<body>
+
+<div id="join">
+  <div class="box">
+    <button class="theme" type="button"></button>
+    <h1>বন্ধুদের আড্ডা</h1>
+    <p>নাম আর গোপন কোড দিয়ে ঢুকুন।</p>
+    <input id="nameIn" placeholder="আপনার নাম" maxlength="20" autocomplete="off">
+    <input id="codeIn" placeholder="গোপন কোড" maxlength="40" autocomplete="off">
+    <button id="joinBtn">আড্ডায় ঢুকুন</button>
+    <div id="err"></div>
+  </div>
+</div>
+
+<div id="chat" class="hidden">
+  <header><b>বন্ধুদের আড্ডা</b><div class="hr"><span id="online"></span><button class="theme" type="button"></button></div></header>
+  <div id="msgs"></div>
+  <div id="typing"></div>
+  <form id="form">
+    <input id="msgIn" placeholder="মেসেজ লিখুন..." maxlength="1000" autocomplete="off">
+    <button type="submit">পাঠান</button>
+  </form>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// ====== ১. এখানে আপনার Firebase কনফিগ বসান ======
+const firebaseConfig = {
+  apiKey: "AIzaSyDFD1YcGkE3wdRrbDQOPAFON2ARafbewQM",
+  authDomain: "abul-20.firebaseapp.com",
+  databaseURL: "https://abul-20-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "abul-20",
+  storageBucket: "abul-20.firebasestorage.app",
+  messagingSenderId: "28343982799",
+  appId: "1:28343982799:web:c243339ce91c85b37575ba"
+};
+// ================================================
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+const $ = id => document.getElementById(id);
+
+// লাইট / ডার্ক মোড: ফোনের সেটিং অনুযায়ী শুরু হয়, পছন্দ মনে রাখে
+let theme;
+try { theme = localStorage.getItem('chat_theme'); } catch (e) {}
+if (!theme) theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  document.querySelectorAll('.theme').forEach(b => b.textContent = t === 'dark' ? '☀️ লাইট' : '🌙 ডার্ক');
+}
+applyTheme(theme);
+document.querySelectorAll('.theme').forEach(b => b.onclick = () => {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  applyTheme(theme);
+  try { localStorage.setItem('chat_theme', theme); } catch (e) {}
+});
+const msgsEl = $('msgs');
+let room, me, myId, typingTimer;
+
+// ব্রাউজারে নাম ও কোড মনে রাখা, যাতে বারবার লিখতে না হয়
+try {
+  $('nameIn').value = localStorage.getItem('chat_name') || '';
+  $('codeIn').value = localStorage.getItem('chat_code') || 'Abul2.0';
+} catch (e) { $('codeIn').value = 'Abul2.0'; }
+
+$('joinBtn').onclick = join;
+$('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
+
+function join() {
+  const name = $('nameIn').value.trim();
+  const rawCode = $('codeIn').value.trim();
+  // Firebase ঠিকানায় . $ # [ ] / চলে না, তাই এগুলো _ করে নেওয়া হয়; বড়-ছোট হাতের অক্ষর সমান ধরা হয়
+  const code = rawCode.toLowerCase().replace(/[.$#\[\]\/\s]/g, '_');
+  if (!name) return ($('err').textContent = 'নাম লিখুন।');
+  if (code.length < 4) return ($('err').textContent = 'কোড অন্তত ৪ অক্ষরের হতে হবে।');
+  try { localStorage.setItem('chat_name', name); localStorage.setItem('chat_code', rawCode); } catch (e) {}
+
+  me = name;
+  myId = 'u' + Math.random().toString(36).slice(2, 10);
+  // কোডটাই রুমের ঠিকানা: কোড না জানলে রুমে ঢোকা যায় না
+  room = db.ref('rooms/' + code);
+
+  $('join').classList.add('hidden');
+  $('chat').classList.remove('hidden');
+  start();
+}
+
+function start() {
+  // পুরোনো ও নতুন মেসেজ (শেষ ২০০টি)
+  room.child('messages').limitToLast(200).on('child_added', snap => {
+    const m = snap.val();
+    const nearBottom = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 120;
+    addMessage(m);
+    if (nearBottom || m.id === myId) msgsEl.scrollTop = msgsEl.scrollHeight;
+  });
+
+  // কে অনলাইনে আছে
+  const pres = room.child('presence/' + myId);
+  db.ref('.info/connected').on('value', s => {
+    if (s.val() === true) {
+      pres.onDisconnect().remove();
+      pres.set({ name: me });
+      room.child('typing/' + myId).onDisconnect().remove();
+    }
+  });
+  room.child('presence').on('value', s => {
+    const n = s.numChildren();
+    $('online').textContent = n + ' জন অনলাইন';
+  });
+
+  // কেউ টাইপ করছে কিনা
+  room.child('typing').on('value', s => {
+    const names = [];
+    s.forEach(c => { if (c.key !== myId) names.push(c.val()); });
+    $('typing').textContent = names.length ? names.join(', ') + ' টাইপ করছে...' : '';
+  });
+
+  $('form').addEventListener('submit', send);
+  $('msgIn').addEventListener('input', typing);
+  $('msgIn').focus();
+}
+
+function addMessage(m) {
+  const d = document.createElement('div');
+  if (m.sys) { d.className = 'sys'; d.textContent = m.text; }
+  else {
+    d.className = 'm' + (m.id === myId ? ' me' : '');
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = m.name;
+    const t = document.createElement('span'); t.className = 't'; t.textContent = m.text;
+    const tm = document.createElement('span'); tm.className = 'time';
+    tm.textContent = new Date(m.ts).toLocaleTimeString('bn-BD', { hour: 'numeric', minute: '2-digit' });
+    if (m.id !== myId) d.appendChild(n);
+    d.appendChild(t); d.appendChild(tm);
+  }
+  msgsEl.appendChild(d);
+}
+
+function send(e) {
+  e.preventDefault();
+  const text = $('msgIn').value.trim();
+  if (!text) return;
+  room.child('messages').push({ id: myId, name: me, text: text, ts: firebase.database.ServerValue.TIMESTAMP });
+  $('msgIn').value = '';
+  room.child('typing/' + myId).remove();
+}
+
+function typing() {
+  room.child('typing/' + myId).set(me);
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => room.child('typing/' + myId).remove(), 2000);
+}
+</script>
+</body>
+</html>
